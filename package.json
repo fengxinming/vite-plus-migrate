@@ -1,0 +1,37 @@
+{
+  "name": "vite-plus-migrate",
+  "version": "1.0.0",
+  "private": true,
+  "description": "将旧项目的开发配置迁移到vite+",
+  "keywords": [
+    "migrate",
+    "vite-plus"
+  ],
+  "homepage": "https://github.com/fengxinming/vite-plus-migrate#readme",
+  "bugs": {
+    "url": "https://github.com/fengxinming/vite-plus-migrate/issues"
+  },
+  "license": "MIT",
+  "author": "Jesse Feng <fxm0016@126.com>",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/fengxinming/vite-plus-migrate.git"
+  },
+  "type": "module",
+  "main": "index.mjs",
+  "scripts": {
+    "ready": "vp check && vp run -r test && vp run -r build",
+    "check": "vp check --fix",
+    "prepare": "vp config"
+  },
+  "dependencies": {
+    "@types/node": "catalog:"
+  },
+  "devDependencies": {
+    "@cloudflare/oxlint-config": "catalog:",
+    "vite-plus": "catalog:"
+  },
+  "engines": {
+    "node": ">=22.18.0"
+  }
+}

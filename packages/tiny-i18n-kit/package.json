@@ -1,0 +1,33 @@
+{
+  "name": "tiny-i18n-kit",
+  "version": "0.1.0",
+  "description": "Lightweight i18n for small Node packages/CLIs: message tables, single-pass placeholder interpolation, fallback chain",
+  "keywords": [
+    "i18n",
+    "internationalization",
+    "localization"
+  ],
+  "license": "MIT",
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "type": "module",
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.mjs",
+  "types": "./dist/index.d.cts",
+  "exports": {
+    ".": {
+      "import": "./dist/index.mjs",
+      "require": "./dist/index.cjs"
+    },
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "build": "vp pack",
+    "test": "vp test"
+  },
+  "engines": {
+    "node": "^20.19.0 || >=22.12.0"
+  }
+}

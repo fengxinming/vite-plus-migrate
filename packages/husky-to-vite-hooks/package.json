@@ -1,0 +1,46 @@
+{
+  "name": "husky-to-vite-hooks",
+  "version": "1.0.0",
+  "description": "Migrate husky (all forms) to Vite+ hooks (.vite-hooks); extract package.json lint-staged field to .lintstagedrc.json for vp migrate",
+  "keywords": [
+    "git-hooks",
+    "husky",
+    "lint-staged",
+    "migrate",
+    "vite-plus"
+  ],
+  "license": "MIT",
+  "bin": {
+    "husky-to-vite-hooks": "./dist/cli.mjs"
+  },
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.mjs",
+  "types": "./dist/index.d.cts",
+  "exports": {
+    ".": {
+      "import": "./dist/index.mjs",
+      "require": "./dist/index.cjs"
+    },
+    "./cli": {
+      "import": "./dist/cli.mjs",
+      "require": "./dist/cli.cjs"
+    },
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "build": "vp pack",
+    "test": "vp test"
+  },
+  "dependencies": {
+    "@clack/prompts": "^1.9.0",
+    "cac": "^7.1.1",
+    "tiny-i18n-kit": "workspace:^"
+  },
+  "engines": {
+    "node": "^20.19.0 || >=22.12.0"
+  }
+}
