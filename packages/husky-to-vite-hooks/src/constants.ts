@@ -17,10 +17,11 @@ export const LOG_LEVEL_SILENT = LOG_LEVELS[0];
 export const LOG_LEVEL_INFO = LOG_LEVELS[3];
 
 // 'none'：只有 lint-staged 字段、无 husky 时（DESIGN §4 第 4 步允许只抽字段）
-export const HUSKY_FORMS = ['package-json', 'huskyrc', 'husky-dir', 'none'] as const;
-export const HUSKY_FORM_PACKAGE_JSON = HUSKY_FORMS[0];
+// 排列与校验顺序一致：高版本到低版本（DESIGN §4 第 4 步）
+export const HUSKY_FORMS = ['husky-dir', 'huskyrc', 'package-json', 'none'] as const;
+export const HUSKY_FORM_HUSKY_DIR = HUSKY_FORMS[0];
 export const HUSKY_FORM_HUSKYRC = HUSKY_FORMS[1];
-export const HUSKY_FORM_HUSKY_DIR = HUSKY_FORMS[2];
+export const HUSKY_FORM_PACKAGE_JSON = HUSKY_FORMS[2];
 export const HUSKY_FORM_NONE = HUSKY_FORMS[3];
 
 export const LINT_STAGED_FORMS = ['package-json', 'config-file', 'none'] as const;

@@ -266,29 +266,6 @@ export async function validate(options: MigrateOptions = {}): Promise<Validation
     );
   }
 
-  // 4.3 package.json 的 husky.hooks（v3/v4）先静态评估，
-  //     供 4.2 判断 JS 配置要不要加载；候选排序仍按高到低。
-  let pkgCandidate: HuskyCandidate | undefined;
-  if (FIELD_HUSKY in pkg) {
-    const pkgHooks = huskyHooksFromPackageJson(pkg);
-    if (pkgHooks) {
-      pkgCandidate = evaluateCandidate(
-        {
-          form: HUSKY_FORM_PACKAGE_JSON,
-          path: PKG_HUSKY_FIELD,
-          kind: SOURCE_KIND_PACKAGE_JSON_FIELD,
-          rawHooks: pkgHooks.hooks,
-          invalid: pkgHooks.invalid.map((item) => t('validate.pkgHooksInvalid', { item })),
-          notes: [],
-          emptyTrace: t('validate.pkgHooksEmpty'),
-        },
-        traces,
-      );
-    } else {
-      traces.push(t('validate.pkgHuskyResidual'));
-    }
-  }
-
   // 4.2 .huskyrc 系列文件（v1–v4）：JSON 静态读；JS 加载会执行目标项目代码，
   //     已有其他有效形态时不加载、直接按共存形态计入 CONFLICT。
   const huskyrcCandidates: Array<HuskyCandidate> = [];
@@ -315,7 +292,16 @@ export async function validate(options: MigrateOptions = {}): Promise<Validation
       huskyrcCandidates.push(candidate);
     }
   }
-  const knownValid = [dirCandidate, ...huskyrcCandidates, pkgCandidate].filter(Boolean).length;
+  // JS 配置要不要加载，取决于有没有其他有效形态，package.json 形态（4.3）
+  // 也算。这里只静态探测它是否有效（不产生 traces），正式评估在 4.3。
+  const pkgHooks = FIELD_HUSKY in pkg ? huskyHooksFromPackageJson(pkg) : undefined;
+  const pkgWillBeValid =
+    pkgHooks !== undefined &&
+    Object.entries(pkgHooks.hooks).some(([name, command]) =>
+      hookHasCommands(convertHook(name, PKG_HUSKY_FIELD, command).hook),
+    );
+  const knownValid =
+    [dirCandidate, ...huskyrcCandidates].filter(Boolean).length + (pkgWillBeValid ? 1 : 0);
   if (jsFiles.length > 0 && knownValid > 0) {
     for (const file of jsFiles) {
       huskyrcCandidates.push({
@@ -369,6 +355,27 @@ export async function validate(options: MigrateOptions = {}): Promise<Validation
         }
         break;
       }
+    }
+  }
+
+  // 4.3 package.json 的 husky.hooks（v3/v4）
+  let pkgCandidate: HuskyCandidate | undefined;
+  if (FIELD_HUSKY in pkg) {
+    if (pkgHooks) {
+      pkgCandidate = evaluateCandidate(
+        {
+          form: HUSKY_FORM_PACKAGE_JSON,
+          path: PKG_HUSKY_FIELD,
+          kind: SOURCE_KIND_PACKAGE_JSON_FIELD,
+          rawHooks: pkgHooks.hooks,
+          invalid: pkgHooks.invalid.map((item) => t('validate.pkgHooksInvalid', { item })),
+          notes: [],
+          emptyTrace: t('validate.pkgHooksEmpty'),
+        },
+        traces,
+      );
+    } else {
+      traces.push(t('validate.pkgHuskyResidual'));
     }
   }
 
