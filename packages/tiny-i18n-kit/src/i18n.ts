@@ -56,10 +56,12 @@ export function createI18n<L extends string, M extends Record<string, string>>(
     },
     t(key: keyof M & string, params?: MessageParams): string {
       // 回退链：当前语言 → 回退语言 → 原样返回 key
+      // 只认语言表自有 key：toString 等原型链键名未自有定义时返回空字符串，
+      // 不把 Object.prototype 上的函数当文案，也不报错。
       // 运行时 messages 可能缺某个语言表（绕过类型传入），缺表时按回退链走。
-      const current: Partial<M> | undefined = messages[lang];
-      const base: Partial<M> | undefined = messages[fallback];
-      const text = current?.[key] ?? base?.[key] ?? key;
+      const lookup = (table: Partial<M> | undefined): string | undefined =>
+        table && Object.hasOwn(table, key) ? table[key] : undefined;
+      const text = lookup(messages[lang]) ?? lookup(messages[fallback]) ?? (key in {} ? '' : key);
       if (!params) {
         return text;
       }

@@ -87,6 +87,18 @@ describe('createI18n', () => {
     expect(i18n.t('no.such.key')).toBe('no.such.key');
   });
 
+  it('原型链键名作 key 时返回空字符串，自有定义则正常返回', () => {
+    const i18n = createI18n({ messages });
+    // @ts-expect-error 故意传未定义的原型链键名，验证不报错且返回空字符串
+    expect(i18n.t('toString')).toBe('');
+    // @ts-expect-error 同上，带参数也不抛错
+    expect(i18n.t('toString', { x: 1 })).toBe('');
+    const own = createI18n({
+      messages: { 'zh-CN': { toString: '自有文案 {x}' }, en: { toString: 'own {x}' } },
+    });
+    expect(own.t('toString', { x: 1 })).toBe('自有文案 1');
+  });
+
   it('原型链键名不会被当成占位符参数', () => {
     const i18n = createI18n({ messages });
     expect(i18n.t('proto', {})).toBe('值是 {toString}');

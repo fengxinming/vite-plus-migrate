@@ -16,7 +16,34 @@ export default defineConfig({
     dts: {
       generator: 'tsrs',
     },
-    exports: true,
+    exports: {
+      // import / require 各配自己的声明文件（d.mts / d.cts），
+      // 不靠 TS 找同名相邻文件的回退规则。
+      customExports(
+        exports: Record<
+          string,
+          string | Record<string, string | { types: string; default: string }>
+        >,
+      ) {
+        for (const entry of Object.values(exports)) {
+          if (typeof entry !== 'object' || entry === null) {
+            continue;
+          }
+          for (const condition of ['import', 'require']) {
+            const target: unknown = entry[condition];
+            if (typeof target === 'string') {
+              entry[condition] = {
+                types: target.replace(/\.(mjs|cjs)$/, (_m, ext: string) =>
+                  ext === 'mjs' ? '.d.mts' : '.d.cts',
+                ),
+                default: target,
+              };
+            }
+          }
+        }
+        return exports;
+      },
+    },
   },
   test: {
     include: ['test/**/*.test.ts'],
