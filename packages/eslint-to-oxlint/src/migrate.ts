@@ -75,9 +75,7 @@ function ruleLines(records: Array<ClassifiedRule>, withHint = false): Array<stri
 
 // API 形式调用：不弹窗，没传的字段用默认值补齐。logLevel 只定义不判断。
 export async function migrate(options: MigrateOptions = {}): Promise<MigrateResult> {
-  if (options.lang) {
-    i18n.lang = options.lang;
-  }
+  i18n.lang = options.lang ?? DEFAULT_LANG;
   const validation = validate(options);
   if (validation.status === STATUS_BLOCKED) {
     const error: BlockedError = Object.assign(new Error(validation.message), {

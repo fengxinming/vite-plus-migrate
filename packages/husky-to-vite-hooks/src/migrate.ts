@@ -13,7 +13,7 @@ import { execute } from './execute.ts';
 import { i18n, t } from './i18n.ts';
 import { buildReport } from './report.ts';
 import type { BlockedError, LogLevel, MigrateOptions, MigrateResult } from './types.ts';
-import { validate } from './validate.ts';
+import { getInternalPlan, validate } from './validate.ts';
 
 export function resolveReportFile(
   dir: string,
@@ -46,11 +46,14 @@ export function resolveOptions(
 
 // API 形式调用：不弹窗，没传的字段用默认值补齐。
 export async function migrate(options: MigrateOptions = {}): Promise<MigrateResult> {
-  if (options.lang) {
-    i18n.lang = options.lang;
-  }
   const resolved = resolveOptions(options, { logLevel: LOG_LEVEL_SILENT, reportFile: undefined });
-  const validation = await validate({ ...options, cleanup: resolved.cleanup });
+  // lang 每次调用都设置（没传为默认 en），与 resolved.lang 一致。
+  i18n.lang = resolved.lang;
+  const validation = await validate({
+    ...options,
+    cleanup: resolved.cleanup,
+    lang: resolved.lang,
+  });
 
   if (validation.status === STATUS_ALREADY_MIGRATED) {
     return {
@@ -76,6 +79,11 @@ export async function migrate(options: MigrateOptions = {}): Promise<MigrateResu
   }
   if (resolved.dryRun) {
     const plan = validation.plan;
+    // 报告需要内部计划的 externalLintStagedFiles；公开 plan 不带内部字段。
+    const internalPlan = getInternalPlan(validation);
+    if (!internalPlan) {
+      throw new TypeError(t('execute.notReady', { status: validation.status }));
+    }
     return {
       status: STATUS_DRY_RUN,
       dir: validation.dir,
@@ -88,7 +96,7 @@ export async function migrate(options: MigrateOptions = {}): Promise<MigrateResu
       deleted: [],
       backups: [],
       unhandled: plan.unhandled,
-      reportText: buildReport(validation.dir, plan, resolved, {
+      reportText: buildReport(validation.dir, internalPlan, resolved, {
         status: STATUS_DRY_RUN,
         created: plan.created,
         modified: plan.modified,

@@ -10,7 +10,7 @@
 
 ## 校验与执行
 
-公开 `validate(options?)` / `migrate(options?)`，options 同形：`dir`、`out`、`dryRun`、`logLevel`、`reportFile`、`lang`，全可选。CLI 缺参弹窗选择，API 缺参用默认值（logLevel `silent`、reportFile 不写），确认只在 CLI 层。
+公开 `validate(options?)` / `migrate(options?)`，options 同形：`dir`、`out`、`dryRun`、`logLevel`、`reportFile`、`lang`，全可选。CLI 缺参弹窗选择，API 缺参用默认值（logLevel `silent`、reportFile 不写、`lang` 默认 `en`——发 npm 默认英文，用户自己用时传 `zh-CN`；每次调用都设置 lang、没传设默认值，不残留上次语言），确认只在 CLI 层。
 
 validate 只检测不写文件，顺序：目录存在 → 形态检测 → 备份冲突（输出已存在且 `.bak` 也已存在 `BACKUP_EXISTS`）。形态检测先从高版本形态开始：先查 flat（`eslint.config.*`），没有完全匹配再向下查 legacy（`.eslintrc*` / package.json `eslintConfig`）。这是检测顺序，不是优先取舍：flat+legacy 共存仍是 `CONFLICT` 阻塞，不自动选、不自动删，提示文案列出共存的两个形态文件，指导用户先保留其中一个版本、删掉另一个再重新运行；CLI 打印指导并退出，API reject 带 code；都没有 `NO_ESLINT_CONFIG`；同形态多份取优先级第一份并警告忽略了哪份。返回 `ready`（带 plan）或 `blocked`（code/message/conflicts）。
 

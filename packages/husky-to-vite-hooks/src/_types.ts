@@ -11,19 +11,14 @@ import type {
   SourceFile,
 } from './types.ts';
 
-// 生效 husky 形态（高版本优先检测的产物，DESIGN §4 第 4 步）
-export interface ActiveHusky {
+// 有效 husky 形态候选（至少 1 个可迁移钩子，DESIGN §4 第 4 步）。
+// 恰好 1 个候选才生效；多于 1 个判 CONFLICT 阻塞，不处置任何一个。
+export interface HuskyCandidate {
   form: HuskyForm;
-  hooks: Record<string, string>;
+  hooks: Array<MigratedHook>;
   handled: boolean;
   unhandled: Array<string>;
   source: SourceFile;
-}
-
-// 低版本遗留配置：hooks 只在 JSON 遗留静态读取时有值；JS 遗留不加载（undefined）
-export interface LegacyHusky {
-  source: SourceFile;
-  hooks?: Record<string, string>;
 }
 
 // 外部 JSON 值（package.json / husky 配置）的运行时形态；解析后先用 isRecord 收窄再访问。
@@ -51,6 +46,8 @@ export interface InternalPlan extends MigrationPlan {
   huskyFieldValue?: unknown;
   lintStagedFieldValue?: unknown;
   externalLintStagedFiles: Array<string>;
+  // 有读不懂/无效的 husky 配置残留时保留 devDependencies.husky（DESIGN §6.1）
+  keepHuskyDependency: boolean;
 }
 
 export interface CliFlags {

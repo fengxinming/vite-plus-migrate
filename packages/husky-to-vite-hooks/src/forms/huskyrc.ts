@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { HuskyrcRead } from '../_types.ts';
+import { EXT_CJS, EXT_JS, FIELD_HOOKS, FIELD_HUSKY } from '../constants.ts';
 import { t } from '../i18n.ts';
 import { isRecord, readHooksObject } from './package-json.ts';
 
@@ -11,7 +12,7 @@ export function findFiles(dir: string, names: ReadonlyArray<string>): Array<stri
 
 // JS 形态配置（`.js` / `.cjs`，含 husky.config.js）：加载会执行目标项目代码（DESIGN §8.2）
 export function isHuskyrcJsFile(file: string): boolean {
-  return file.endsWith('.js') || file.endsWith('.cjs');
+  return file.endsWith(EXT_JS) || file.endsWith(EXT_CJS);
 }
 
 export async function readHuskyrc(dir: string, file: string): Promise<HuskyrcRead> {
@@ -36,11 +37,12 @@ export async function readHuskyrc(dir: string, file: string): Promise<HuskyrcRea
       parseError: error instanceof Error ? error.message : String(error),
     };
   }
+  const nested = isRecord(config) ? config[FIELD_HUSKY] : undefined;
   const hooksValue = isRecord(config)
-    ? 'hooks' in config
-      ? config.hooks
-      : isRecord(config.husky)
-        ? config.husky.hooks
+    ? FIELD_HOOKS in config
+      ? config[FIELD_HOOKS]
+      : isRecord(nested)
+        ? nested[FIELD_HOOKS]
         : undefined
     : undefined;
   if (hooksValue === undefined) {

@@ -5,6 +5,11 @@ import type { InternalPlan, JsonObject, ResolvedOptions } from './_types.ts';
 import { backupTargetFor } from './backup.ts';
 import {
   CLEANUP_BACKUP,
+  FIELD_DEV_DEPENDENCIES,
+  FIELD_HUSKY,
+  FIELD_LINT_STAGED,
+  FIELD_PREPARE,
+  FIELD_SCRIPTS,
   HUSKY_FORM_NONE,
   PACKAGE_JSON,
   PKG_HUSKY_FIELD,
@@ -19,6 +24,7 @@ import { isRecord } from './forms/package-json.ts';
 import { t } from './i18n.ts';
 import { buildReport } from './report.ts';
 import type { MigrateResult, ValidationResult } from './types.ts';
+import { getInternalPlan } from './validate.ts';
 
 // console 调用集中在 execute 结果输出与 CLI 摘要两处（DESIGN §2.3），
 // logLevel 先定义不判断，控制台直接打印；将来接入日志包时全局替换 console.*。
@@ -27,34 +33,41 @@ function modifyPackageJson(plan: InternalPlan): JsonObject {
   const pkg = structuredClone(plan.packageJson);
   // prepare 只在检测到 husky 源（生效源或遗留源）时处理；仅 lint-staged 字段时不动（DESIGN §6.2）
   if (plan.huskyForm !== HUSKY_FORM_NONE) {
-    const scripts: JsonObject = isRecord(pkg.scripts) ? pkg.scripts : {};
-    const prepare = typeof scripts.prepare === 'string' ? scripts.prepare : undefined;
+    const scripts: JsonObject = isRecord(pkg[FIELD_SCRIPTS]) ? pkg[FIELD_SCRIPTS] : {};
+    const prepareValue = scripts[FIELD_PREPARE];
+    const prepare = typeof prepareValue === 'string' ? prepareValue : undefined;
     if (prepare === undefined) {
-      scripts.prepare = VP_CONFIG;
+      scripts[FIELD_PREPARE] = VP_CONFIG;
     } else if (prepare.includes(VP_CONFIG)) {
       // 不动
     } else if (/\bhusky\b/.test(prepare)) {
-      scripts.prepare = VP_CONFIG;
+      scripts[FIELD_PREPARE] = VP_CONFIG;
     } else {
-      scripts.prepare = `${VP_CONFIG} && ${prepare}`;
+      scripts[FIELD_PREPARE] = `${VP_CONFIG} && ${prepare}`;
     }
-    pkg.scripts = scripts;
+    pkg[FIELD_SCRIPTS] = scripts;
   }
 
   // 只删已登记为源且 handled 的 husky 字段；未识别残留与未处理完的字段不删（DESIGN §6.3）
   const huskySource = plan.sources.find((s) => s.path === PKG_HUSKY_FIELD);
   if (huskySource?.handled) {
-    delete pkg.husky;
+    delete pkg[FIELD_HUSKY];
   }
   const lintStagedSource = plan.sources.find((s) => s.path === PKG_LINT_STAGED_FIELD);
   if (lintStagedSource?.handled) {
-    delete pkg['lint-staged'];
+    delete pkg[FIELD_LINT_STAGED];
   }
-  if (isRecord(pkg.devDependencies)) {
-    // devDependencies.husky 仅在存在 husky 源且全部 handled 时删除（DESIGN §6.1/§6.2）
+  const devDeps = pkg[FIELD_DEV_DEPENDENCIES];
+  if (isRecord(devDeps)) {
+    // devDependencies.husky 仅在 husky 源全部 handled 且无读不懂/无效残留时
+    // 删除（DESIGN §6.1/§6.2）；残留保留时依赖也保留并已提示。
     const huskySources = plan.sources.filter((s) => s.path !== PKG_LINT_STAGED_FIELD);
-    if (huskySources.length > 0 && huskySources.every((s) => s.handled)) {
-      delete pkg.devDependencies.husky;
+    if (
+      huskySources.length > 0 &&
+      huskySources.every((s) => s.handled) &&
+      !plan.keepHuskyDependency
+    ) {
+      delete devDeps[FIELD_HUSKY];
     }
   }
   return pkg;
@@ -79,7 +92,10 @@ export async function execute(
     throw new TypeError(t('execute.notReady', { status: validation.status }));
   }
   const dir = validation.dir;
-  const plan = validation.plan;
+  const plan = getInternalPlan(validation);
+  if (!plan) {
+    throw new TypeError(t('execute.notReady', { status: validation.status }));
+  }
   const created: Array<string> = [];
   const modified: Array<string> = [];
   const deleted: Array<string> = [];

@@ -135,9 +135,11 @@ describe('eslint-to-oxlint', () => {
     }
   });
 
-  it('lang=en 英文报告，reportFile 不传不写报告', async () => {
+  it('lang 默认英文，每次调用都设置不残留，reportFile 不传不写报告', async () => {
     writeLegacy();
-    const result = await migrate({ dir, lang: 'en' });
+    const zh = await migrate({ dir, lang: 'zh-CN' });
+    expect(zh.reportText).toContain('迁移报告');
+    const result = await migrate({ dir });
     expect(result.reportFile).toBeNull();
     expect(result.reportText).toContain('migration report');
     expect(existsSync(join(dir, REPORT_FILE_DEFAULT))).toBe(false);

@@ -1,6 +1,5 @@
 // 公有类型：对外暴露的全部类型都在这里，index.ts 用 export * 导出。
 // 只放类型声明，不放运行时常量（常量在 constants.ts，类型由常量派生）。
-import type { InternalPlan } from './_types.ts';
 import type {
   BLOCKED_CODES,
   CLEANUP_MODES,
@@ -8,6 +7,7 @@ import type {
   LINT_STAGED_FORMS,
   LINT_STAGED_RC_JSON,
   LOG_LEVELS,
+  MISSING_CLEANUP,
   RESULT_STATUSES,
   SOURCE_KINDS,
   SOURCE_ROLES,
@@ -48,7 +48,7 @@ export interface MigratedHook {
 export interface SourceFile {
   path: string;
   kind: SourceKind;
-  role: SourceRole; // active = 生效形态来源；legacy = 低版本遗留，只清理不迁移钩子
+  role: SourceRole; // active = 唯一生效形态来源（多形态共存判 CONFLICT，不处置）
   handled: boolean;
 }
 
@@ -70,8 +70,8 @@ export type ValidationResult =
   | {
       status: typeof STATUS_READY;
       dir: string;
-      plan: InternalPlan;
-      missingChoices: Array<'cleanup'>;
+      plan: MigrationPlan;
+      missingChoices: Array<typeof MISSING_CLEANUP>;
     }
   | { status: typeof STATUS_ALREADY_MIGRATED; dir: string }
   | {

@@ -14,7 +14,7 @@ export const zhCN = {
   'cli.opt.silent': '等价 --log-level=silent',
   'cli.opt.reportFile': '写迁移报告（默认 husky-migration-report.md，可带路径）',
   'cli.opt.noReportFile': '不写迁移报告',
-  'cli.opt.lang': '界面语言：zh-CN（默认）| en',
+  'cli.opt.lang': '界面语言：en（默认）| zh-CN',
   'cli.cleanupInvalid': '--cleanup 取值非法：{value}（应为 backup 或 remove）',
   'cli.logLevelInvalid': '--log-level 取值非法：{value}（应为 {levels}）',
   'cli.langInvalid': '--lang 取值非法：{value}（应为 {langs}）',
@@ -62,11 +62,6 @@ export const zhCN = {
     '检测到 husky 配置但都无法处理：{traces}。本工具不解析 YAML、不加载 TS 配置；请手动把钩子搬到 .vite-hooks/（lint-staged 换成 vp staged），或先整理成可处理的配置后重跑。',
   'validate.noHuskyFound':
     '没有检测到 husky 配置，也没有 package.json 的 lint-staged 字段，无可迁移',
-  'validate.legacyNotLoaded': '遗留配置 {file} 未加载执行、未做钩子差异比对，按 cleanup 处置',
-  'validate.legacyDiff':
-    '遗留配置 {file} 的钩子 {hook} 与生效源不一致（遗留：{legacy}；生效：{active}），以生效源为准',
-  'validate.legacyExtraHook':
-    '遗留配置 {file} 多出钩子 {hook}（{legacy}），生效源没有该钩子，不迁移；以生效源为准',
   'validate.conflictLintStaged':
     'package.json 的 lint-staged 字段与外部配置文件 {files} 并存。字段抽取会与已有外部配置撞车，工具不替用户决定留哪个；请手动清理后重跑。',
   'validate.pkgHooksInvalid': 'package.json husky.hooks：{item}，字段保留不动',
@@ -85,7 +80,15 @@ export const zhCN = {
   'validate.huskyInDeps': 'husky 在 dependencies 里，不自动删，请手动移除',
   'validate.vitePlusMissingForce': 'vite-plus 未安装（force 越过检查），迁移后请补装：{command}',
   'validate.backupExists':
-    '目标备份已存在：{conflicts}。程序不自动覆盖、不递增命名；请清理已有备份后重跑（CLI 会弹窗问清理还是退出）。',
+    '目标备份已存在：{conflicts}。程序不自动覆盖、不递增命名；请清理已有备份后重跑。',
+  'validate.conflictHusky':
+    '检测到多个 husky 配置形态共存：{forms}。工具不自动选、不自动删；请只保留一个版本形态，删掉其余形态后重跑。',
+  'validate.emptyHooks': '{source} 的钩子 {hooks} 为空（无实际命令），不迁移',
+  'validate.keepHuskyDep':
+    '存在读不懂或无效的 husky 配置残留，devDependencies.husky 暂不删除，请手动整理后重跑',
+  'validate.cleanupInvalid': 'cleanup 取值非法：{value}（应为 backup 或 remove）',
+  'validate.externalLintStagedYaml':
+    '外部 lint-staged 配置 {file} 内容不是 JSON（按 YAML 处理），原样保留；vp migrate 不自动合并，请手动转成 JSON 或把规则搬进 vite.config 的 staged 块',
   'validate.prepareAdd': '添加 "prepare": "vp config"',
   'validate.prepareReplace': 'prepare 从「{prepare}」换成 "vp config"',
   'validate.preparePrepend': 'prepare 是无关命令「{prepare}」，前面加 "vp config && "',
@@ -94,6 +97,8 @@ export const zhCN = {
   'forms.hooksNotObject': 'hooks 不是对象',
   'forms.hookCommandNotString': '钩子 {name} 的命令不是字符串',
   'forms.noHooksInConfig': '配置里没有 hooks',
+  'forms.hookNameNotAllowed': '钩子名 {name} 不在 git 钩子白名单内，不迁移',
+  'forms.hookCommandEmpty': '钩子 {name} 的命令为空',
   'convert.droppedArgs': '钩子 {name}：lint-staged 参数「{args}」无对应 vp staged 参数，已丢弃',
 
   // execute
@@ -129,10 +134,6 @@ export const zhCN = {
   'report.extractDepNote': 'lint-staged 依赖本工具不删，交给 vp migrate 合并时删。',
   'report.externalTitle': '## 外部 lint-staged 配置',
   'report.externalBody': '原样保留、未读未改：{files}。合并进 staged 块是 vp migrate 的工作。',
-  'report.legacyTitle': '## 旧版本遗留配置',
-  'report.legacyBody':
-    '以下更旧版本的 husky 配置被更高有效形态覆盖：不迁移其钩子，只按 cleanup 备份/删除。',
-  'report.legacyItem': '- {path}',
   'report.filesTitle': '## 文件处置',
   'report.created': '新建',
   'report.modified': '修改',
@@ -142,6 +143,11 @@ export const zhCN = {
   'report.prepare': '- prepare：{note}',
   'report.unhandledTitle': '## 未自动处理（需人工确认）',
   'report.unhandledItem': '- {item}',
+  'report.dryRunNote': '- dry-run：以下为计划，未改任何文件',
+  'report.plannedCreated': '计划新建',
+  'report.plannedModified': '计划修改',
+  'report.plannedDeleted': '计划删除',
+  'report.plannedBackups': '计划备份',
   'report.nextTitle': '## 下一步',
   'report.next1': '1. 跑 `vp migrate` 完成合并（staged 块等），合并后核对 staged 块与钩子命令。',
   'report.next2':

@@ -1,6 +1,9 @@
+import { execFile } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
 import { afterEach, describe, expect, it } from 'vite-plus/test';
 import { migrate, validate } from '../src/index.ts';
 import {
@@ -29,6 +32,26 @@ import type { JsonObject } from '../src/_types.ts';
 import { isRecord } from '../src/forms/package-json.ts';
 
 const dirs: Array<string> = [];
+const execFileAsync = promisify(execFile);
+const cliPath = fileURLToPath(new URL('../src/cli.ts', import.meta.url));
+
+async function runCli(
+  args: Array<string>,
+): Promise<{ code: number; stdout: string; stderr: string }> {
+  try {
+    const { stdout, stderr } = await execFileAsync(process.execPath, [cliPath, ...args]);
+    return { code: 0, stdout, stderr };
+  } catch (error) {
+    if (!isRecord(error)) {
+      throw error;
+    }
+    return {
+      code: typeof error.code === 'number' ? error.code : 1,
+      stdout: typeof error.stdout === 'string' ? error.stdout : '',
+      stderr: typeof error.stderr === 'string' ? error.stderr : '',
+    };
+  }
+}
 
 function makeProject(pkg: JsonObject, files: Record<string, string> = {}): string {
   const dir = mkdtempSync(join(tmpdir(), 'husky-to-vite-hooks-test-'));
@@ -141,19 +164,33 @@ describe('husky-to-vite-hooks', () => {
     expect(validation.status).toBe(STATUS_ALREADY_MIGRATED);
   });
 
-  it('高版本优先：.husky/ 生效，package.json 的 husky 作遗留备份', async () => {
+  it('多形态共存 → CONFLICT 阻塞，提示保留一个，不动文件', async () => {
     const dir = makeProject(basePkg({ husky: { hooks: { 'pre-commit': 'lint-staged' } } }), {
       [`${HUSKY_DIR}/pre-commit`]: 'npx lint-staged\n',
     });
-    const result = await migrate({ dir });
-    expect(result.status).toBe(STATUS_MIGRATED);
-    expect(result.hooks[0]?.source).toBe('.husky/');
-    expect(readFileSync(join(dir, VITE_HOOKS_DIR, 'pre-commit'), 'utf8')).toContain(VP_STAGED);
-    expect(readPkg(dir).husky).toBeUndefined();
-    expect(JSON.parse(readFileSync(join(dir, HUSKYRC_BAK), 'utf8'))).toEqual({
-      hooks: { 'pre-commit': 'lint-staged' },
+    const validation = await validate({ dir });
+    expect(validation.status).toBe(STATUS_BLOCKED);
+    if (validation.status === STATUS_BLOCKED) {
+      expect(validation.code).toBe(BLOCKED_CONFLICT);
+      expect(validation.conflicts).toEqual(['.husky/', 'package.json#husky']);
+      expect(validation.message).toContain('keep only one');
+    }
+    await expect(migrate({ dir })).rejects.toMatchObject({ code: BLOCKED_CONFLICT });
+    expect(existsSync(join(dir, VITE_HOOKS_DIR))).toBe(false);
+    expect(existsSync(join(dir, HUSKY_DIR, 'pre-commit'))).toBe(true);
+    expect(readPkg(dir).husky).toBeDefined();
+  });
+
+  it('.huskyrc 与 package.json 共存 → CONFLICT（顺序 .huskyrc 在 package.json 前）', async () => {
+    const dir = makeProject(basePkg({ husky: { hooks: { 'pre-commit': 'lint-staged' } } }), {
+      '.huskyrc.json': JSON.stringify({ hooks: { 'pre-commit': 'lint-staged' } }),
     });
-    expect(result.unhandled.some((item) => item.includes('不一致'))).toBe(true);
+    const validation = await validate({ dir });
+    expect(validation.status).toBe(STATUS_BLOCKED);
+    if (validation.status === STATUS_BLOCKED) {
+      expect(validation.code).toBe(BLOCKED_CONFLICT);
+      expect(validation.conflicts).toEqual(['.huskyrc.json', 'package.json#husky']);
+    }
   });
 
   it('空 .husky/ 降级到低版本配置，目录保留', async () => {
@@ -177,6 +214,12 @@ describe('husky-to-vite-hooks', () => {
     expect(readPkg(dir).husky).toEqual({ skipCI: true });
     expect(existsSync(join(dir, HUSKYRC_BAK))).toBe(false);
     expect(result.unhandled.some((item) => item.includes('husky'))).toBe(true);
+    const pkg = readPkg(dir);
+    if (!isRecord(pkg.devDependencies)) {
+      throw new TypeError('devDependencies must be an object');
+    }
+    // 读不懂的残留保留时 husky 依赖不删
+    expect(pkg.devDependencies.husky).toBe('^9.0.0');
   });
 
   it('仅 lint-staged 字段：不动 prepare 与依赖', async () => {
@@ -223,15 +266,19 @@ describe('husky-to-vite-hooks', () => {
     expect(existsSync(join(dir, 'husky.config.js.bak'))).toBe(true);
   });
 
-  it('遗留 JS 配置不加载执行', async () => {
+  it('已有有效形态时 JS 配置不加载执行，按共存 CONFLICT', async () => {
     const dir = makeProject(basePkg(), {
       [`${HUSKY_DIR}/pre-commit`]: 'lint-staged\n',
       '.huskyrc.js': 'this is not valid {{{',
     });
-    const result = await migrate({ dir });
-    expect(result.status).toBe(STATUS_MIGRATED);
-    expect(existsSync(join(dir, '.huskyrc.js.bak'))).toBe(true);
-    expect(result.unhandled.some((item) => item.includes('.huskyrc.js'))).toBe(true);
+    const validation = await validate({ dir });
+    expect(validation.status).toBe(STATUS_BLOCKED);
+    if (validation.status === STATUS_BLOCKED) {
+      expect(validation.code).toBe(BLOCKED_CONFLICT);
+      expect(validation.conflicts).toContain('.huskyrc.js');
+    }
+    expect(existsSync(join(dir, '.huskyrc.js'))).toBe(true);
+    expect(existsSync(join(dir, VITE_HOOKS_DIR))).toBe(false);
   });
 
   it('handled:false 的 husky 源不删字段与 devDependencies.husky', async () => {
@@ -252,16 +299,17 @@ describe('husky-to-vite-hooks', () => {
     expect(existsSync(join(dir, HUSKYRC_BAK))).toBe(false);
   });
 
-  it('本轮多个源映射到同一备份名 → BACKUP_EXISTS', async () => {
+  it('三个形态共存 → CONFLICT 列全，不查备份', async () => {
     const dir = makeProject(basePkg({ husky: { hooks: { 'pre-commit': 'lint-staged' } } }), {
       [`${HUSKY_DIR}/pre-commit`]: 'lint-staged\n',
       '.huskyrc': JSON.stringify({ hooks: { 'pre-commit': 'lint-staged' } }),
+      [`${HUSKY_BAK}/pre-commit`]: 'old backup\n',
     });
     const validation = await validate({ dir, cleanup: 'backup' });
     expect(validation.status).toBe(STATUS_BLOCKED);
     if (validation.status === STATUS_BLOCKED) {
-      expect(validation.code).toBe(BLOCKED_BACKUP_EXISTS);
-      expect(validation.conflicts).toContain(HUSKYRC_BAK);
+      expect(validation.code).toBe(BLOCKED_CONFLICT);
+      expect(validation.conflicts).toEqual(['.husky/', '.huskyrc', 'package.json#husky']);
     }
   });
 
@@ -303,11 +351,179 @@ describe('husky-to-vite-hooks', () => {
     expect(existsSync(join(dir, VITE_HOOKS_DIR, 'pre-commit'))).toBe(true);
   });
 
-  it('API lang=en 英文报告', async () => {
-    const dir = makeProject(basePkg(), { [`${HUSKY_DIR}/pre-commit`]: 'lint-staged\n' });
-    const result = await migrate({ dir, lang: 'en' });
+  it('空钩子不算有效形态：只有样板行的 .husky/ 降级到 package.json', async () => {
+    const dir = makeProject(basePkg({ husky: { hooks: { 'pre-commit': 'lint-staged' } } }), {
+      [`${HUSKY_DIR}/pre-commit`]: '#!/bin/sh\n. "$(dirname -- "$0")/_/husky.sh"\n',
+    });
+    const result = await migrate({ dir });
     expect(result.status).toBe(STATUS_MIGRATED);
-    expect(result.reportText).toMatch(/[A-Za-z]{4,}/);
-    expect(result.reportText).not.toContain('迁移');
+    expect(result.hooks[0]?.source).toBe('package.json#husky');
+    expect(existsSync(join(dir, HUSKY_DIR, 'pre-commit'))).toBe(true);
+  });
+
+  it('全是空钩子且无 lint-staged 字段 → UNSUPPORTED_FORM 提示哪些是空的', async () => {
+    const dir = makeProject(basePkg({ husky: { hooks: { 'pre-commit': '  ' } } }));
+    const validation = await validate({ dir });
+    expect(validation.status).toBe(STATUS_BLOCKED);
+    if (validation.status === STATUS_BLOCKED) {
+      expect(validation.code).toBe(BLOCKED_UNSUPPORTED_FORM);
+      expect(validation.message).toContain('pre-commit');
+    }
+  });
+
+  it('钩子名白名单：../../x 不迁移并提示，不写到项目外', async () => {
+    const dir = makeProject(
+      basePkg({
+        husky: { hooks: { 'pre-commit': 'lint-staged', '../../evil': 'echo pwned' } },
+      }),
+    );
+    const result = await migrate({ dir });
+    expect(result.status).toBe(STATUS_MIGRATED);
+    expect(result.hooks.map((hook) => hook.name)).toEqual(['pre-commit']);
+    expect(result.unhandled.some((item) => item.includes('../../evil'))).toBe(true);
+    expect(existsSync(join(dir, '..', 'evil'))).toBe(false);
+    expect(readPkg(dir).husky).toBeDefined();
+  });
+
+  it('无效 husky 痕迹不挡 lint-staged 字段抽取', async () => {
+    const dir = makeProject(basePkg({ 'lint-staged': { '*.ts': 'oxlint --fix' } }), {
+      '.huskyrc': '{ bad json',
+    });
+    const result = await migrate({ dir });
+    expect(result.status).toBe(STATUS_MIGRATED);
+    expect(existsSync(join(dir, LINT_STAGED_RC_JSON))).toBe(true);
+    expect(existsSync(join(dir, '.huskyrc'))).toBe(true);
+    expect(result.unhandled.some((item) => item.includes('.huskyrc'))).toBe(true);
+  });
+
+  it('裸 .lintstagedrc 内容是 YAML → 提示手动转，不当 JSON 交 vp migrate', async () => {
+    const dir = makeProject(basePkg(), {
+      [`${HUSKY_DIR}/pre-commit`]: 'lint-staged\n',
+      '.lintstagedrc': "'*.ts': oxlint --fix\n",
+    });
+    const result = await migrate({ dir });
+    expect(result.status).toBe(STATUS_MIGRATED);
+    expect(result.unhandled.some((item) => item.includes('YAML'))).toBe(true);
+    expect(existsSync(join(dir, '.lintstagedrc'))).toBe(true);
+  });
+
+  it('裸 .lintstagedrc 内容是 JSON → 交 vp migrate 合并', async () => {
+    const dir = makeProject(basePkg(), {
+      [`${HUSKY_DIR}/pre-commit`]: 'lint-staged\n',
+      '.lintstagedrc': '{"*.ts": "oxlint --fix"}\n',
+    });
+    const result = await migrate({ dir });
+    expect(result.status).toBe(STATUS_MIGRATED);
+    expect(result.unhandled.some((item) => item.includes('vp migrate'))).toBe(true);
+    expect(result.unhandled.some((item) => item.includes('YAML'))).toBe(false);
+  });
+
+  it('命令转换：注释提到 husky.sh 不删，heredoc 原样保留', async () => {
+    const script = [
+      '#!/bin/sh',
+      '# previously loaded husky.sh here',
+      '. "$(dirname -- "$0")/_/husky.sh"',
+      'cat <<EOF',
+      '  indented $HOME',
+      'EOF',
+      'npx lint-staged',
+      '',
+    ].join('\n');
+    const dir = makeProject(basePkg(), { [`${HUSKY_DIR}/pre-commit`]: script });
+    const result = await migrate({ dir });
+    expect(result.status).toBe(STATUS_MIGRATED);
+    const written = readFileSync(join(dir, VITE_HOOKS_DIR, 'pre-commit'), 'utf8');
+    expect(written).toContain('# previously loaded husky.sh here');
+    expect(written).toContain('  indented $HOME');
+    expect(written).not.toContain('_/husky.sh');
+    expect(written).toContain(VP_STAGED);
+  });
+
+  it('公开 plan 不带内部字段', async () => {
+    const dir = makeProject(basePkg(), { [`${HUSKY_DIR}/pre-commit`]: 'lint-staged\n' });
+    const validation = await validate({ dir });
+    expect(validation.status).toBe(STATUS_READY);
+    if (validation.status === STATUS_READY) {
+      expect(Object.keys(validation.plan)).not.toContain('packageJson');
+      expect(Object.keys(validation.plan)).not.toContain('packageJsonRaw');
+      expect(Object.keys(validation.plan)).not.toContain('keepHuskyDependency');
+    }
+  });
+
+  it('cleanup 非法值 API 报错不执行', async () => {
+    const dir = makeProject(basePkg(), { [`${HUSKY_DIR}/pre-commit`]: 'lint-staged\n' });
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- 故意传非法 cleanup 验证运行时校验
+    await expect(migrate({ dir, cleanup: 'keep' as never })).rejects.toThrow(/cleanup/);
+    expect(existsSync(join(dir, VITE_HOOKS_DIR))).toBe(false);
+    expect(existsSync(join(dir, HUSKY_DIR, 'pre-commit'))).toBe(true);
+  });
+
+  it('dry-run 报告如实写计划', async () => {
+    const dir = makeProject(basePkg(), { [`${HUSKY_DIR}/pre-commit`]: 'lint-staged\n' });
+    const result = await migrate({ dir, dryRun: true });
+    expect(result.status).toBe(STATUS_DRY_RUN);
+    expect(result.reportText).toContain('dry-run');
+    expect(result.reportText).toContain('planned create');
+    expect(result.created).toEqual([]);
+  });
+
+  it('lang 默认英文，每次调用都设置不残留', async () => {
+    const dirZh = makeProject(basePkg(), { [`${HUSKY_DIR}/pre-commit`]: 'lint-staged\n' });
+    const zh = await migrate({ dir: dirZh, lang: 'zh-CN' });
+    expect(zh.reportText).toContain('迁移报告');
+    const dirDefault = makeProject(basePkg(), { [`${HUSKY_DIR}/pre-commit`]: 'lint-staged\n' });
+    const en = await migrate({ dir: dirDefault });
+    expect(en.reportText).toContain('migration report');
+    expect(en.reportText).not.toContain('迁移');
+  });
+
+  it('CLI --dry-run 只出计划不改文件，退出码 0', async () => {
+    const dir = makeProject(basePkg(), { [`${HUSKY_DIR}/pre-commit`]: 'lint-staged\n' });
+    const { code, stdout } = await runCli([dir, '--dry-run']);
+    expect(code).toBe(0);
+    expect(stdout).toContain('dry-run');
+    expect(existsSync(join(dir, VITE_HOOKS_DIR))).toBe(false);
+    expect(existsSync(join(dir, HUSKY_DIR, 'pre-commit'))).toBe(true);
+  });
+
+  it('CLI --dry-run 遇 BACKUP_EXISTS 只报告不删备份', async () => {
+    const dir = makeProject(basePkg(), {
+      [`${HUSKY_DIR}/pre-commit`]: 'lint-staged\n',
+      [`${HUSKY_BAK}/pre-commit`]: 'old backup\n',
+    });
+    const { code, stdout, stderr } = await runCli([dir, '--dry-run', '--cleanup=backup']);
+    expect(code).toBe(1);
+    expect(stdout + stderr).toContain(HUSKY_BAK);
+    expect(readFileSync(join(dir, HUSKY_BAK, 'pre-commit'), 'utf8')).toBe('old backup\n');
+    expect(existsSync(join(dir, VITE_HOOKS_DIR))).toBe(false);
+  });
+
+  it('CLI --cleanup 非法值报错退出码 1', async () => {
+    const dir = makeProject(basePkg(), { [`${HUSKY_DIR}/pre-commit`]: 'lint-staged\n' });
+    const { code } = await runCli([dir, '--cleanup=keep', '--yes']);
+    expect(code).toBe(1);
+    expect(existsSync(join(dir, VITE_HOOKS_DIR))).toBe(false);
+  });
+
+  it('CLI --version 读 package.json', async () => {
+    const { code, stdout } = await runCli(['--version']);
+    expect(code).toBe(0);
+    const pkg: unknown = JSON.parse(
+      readFileSync(new URL('../package.json', import.meta.url), 'utf8'),
+    );
+    if (!isRecord(pkg)) {
+      throw new TypeError('package.json must be an object');
+    }
+    expect(stdout.trim()).toContain(String(pkg.version));
+  });
+
+  it('CLI already-migrated 写报告，退出码 0', async () => {
+    const dir = makeProject(basePkg(), {
+      [`${VITE_HOOKS_DIR}/pre-commit`]: 'vp staged\n',
+    });
+    const { code, stdout } = await runCli([dir, '--yes']);
+    expect(code).toBe(0);
+    expect(stdout).toContain('already');
+    expect(existsSync(join(dir, 'husky-migration-report.md'))).toBe(true);
   });
 });

@@ -16,7 +16,7 @@ export const en: Record<keyof typeof zhCN, string> = {
   'cli.opt.reportFile':
     'write the migration report (default husky-migration-report.md, optional path)',
   'cli.opt.noReportFile': 'do not write the migration report',
-  'cli.opt.lang': 'interface language: zh-CN (default) | en',
+  'cli.opt.lang': 'interface language: en (default) | zh-CN',
   'cli.cleanupInvalid': 'invalid --cleanup value: {value} (expected backup or remove)',
   'cli.logLevelInvalid': 'invalid --log-level value: {value} (expected {levels})',
   'cli.langInvalid': 'invalid --lang value: {value} (expected {langs})',
@@ -66,12 +66,6 @@ export const en: Record<keyof typeof zhCN, string> = {
     'husky config detected but none is processable: {traces}. This tool does not parse YAML or load TS config; move hooks to .vite-hooks/ manually (lint-staged -> vp staged), or convert to a supported config and rerun.',
   'validate.noHuskyFound':
     'no husky config detected and no lint-staged field in package.json, nothing to migrate',
-  'validate.legacyNotLoaded':
-    'legacy config {file} was not loaded or diffed; handled per cleanup only',
-  'validate.legacyDiff':
-    'hook {hook} in legacy config {file} differs from the active source (legacy: {legacy}; active: {active}); active source wins',
-  'validate.legacyExtraHook':
-    'legacy config {file} has extra hook {hook} ({legacy}) not present in the active source, not migrated; active source wins',
   'validate.conflictLintStaged':
     'the lint-staged field in package.json coexists with external config file(s) {files}. Extraction would collide with the existing external config; the tool does not decide which to keep. Clean up manually and rerun.',
   'validate.pkgHooksInvalid': 'package.json husky.hooks: {item}, field left untouched',
@@ -94,7 +88,15 @@ export const en: Record<keyof typeof zhCN, string> = {
   'validate.vitePlusMissingForce':
     'vite-plus is not installed (check bypassed with force), install it after migrating: {command}',
   'validate.backupExists':
-    'target backup already exists: {conflicts}. The tool does not overwrite or increment names; clean up the existing backup and rerun (the CLI prompts to clean or exit).',
+    'target backup already exists: {conflicts}. The tool does not overwrite or increment names; clean up the existing backup and rerun.',
+  'validate.conflictHusky':
+    'multiple husky config forms coexist: {forms}. The tool does not pick or delete any of them; keep only one version form, delete the others, then rerun.',
+  'validate.emptyHooks': 'hook(s) {hooks} in {source} are empty (no actual command), not migrated',
+  'validate.keepHuskyDep':
+    'unreadable or invalid husky config remains, so devDependencies.husky is kept; clean it up manually and rerun',
+  'validate.cleanupInvalid': 'invalid cleanup value: {value} (expected backup or remove)',
+  'validate.externalLintStagedYaml':
+    'external lint-staged config {file} is not JSON (treated as YAML), kept as-is; vp migrate does not auto-merge it, convert it to JSON or move the rules into the staged block of vite.config manually',
   'validate.prepareAdd': 'add "prepare": "vp config"',
   'validate.prepareReplace': 'prepare changed from "{prepare}" to "vp config"',
   'validate.preparePrepend': 'prepare is an unrelated command "{prepare}", prepend "vp config && "',
@@ -102,6 +104,8 @@ export const en: Record<keyof typeof zhCN, string> = {
   'forms.hooksNotObject': 'hooks is not an object',
   'forms.hookCommandNotString': 'command of hook {name} is not a string',
   'forms.noHooksInConfig': 'no hooks in config',
+  'forms.hookNameNotAllowed': 'hook name {name} is not in the git hook whitelist, not migrated',
+  'forms.hookCommandEmpty': 'hook {name} has an empty command',
   'convert.droppedArgs':
     'hook {name}: lint-staged argument "{args}" has no vp staged equivalent, dropped',
 
@@ -138,10 +142,6 @@ export const en: Record<keyof typeof zhCN, string> = {
   'report.externalTitle': '## External lint-staged config',
   'report.externalBody':
     "Kept as-is, not read or modified: {files}. Merging into the staged block is vp migrate's job.",
-  'report.legacyTitle': '## Legacy husky configs',
-  'report.legacyBody':
-    'Older husky configs covered by a higher-priority valid form: hooks are not migrated, files are only backed up or removed per cleanup.',
-  'report.legacyItem': '- {path}',
   'report.filesTitle': '## File handling',
   'report.created': 'created',
   'report.modified': 'modified',
@@ -151,6 +151,11 @@ export const en: Record<keyof typeof zhCN, string> = {
   'report.prepare': '- prepare: {note}',
   'report.unhandledTitle': '## Not handled automatically (manual check needed)',
   'report.unhandledItem': '- {item}',
+  'report.dryRunNote': '- dry-run: plan only, no files changed',
+  'report.plannedCreated': 'planned create',
+  'report.plannedModified': 'planned modify',
+  'report.plannedDeleted': 'planned delete',
+  'report.plannedBackups': 'planned backups',
   'report.nextTitle': '## Next steps',
   'report.next1':
     '1. Run `vp migrate` to finish merging (staged block etc.), then verify the staged block and hook commands.',

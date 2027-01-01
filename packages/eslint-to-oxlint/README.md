@@ -19,7 +19,7 @@ const validation = validate({ dir });
 const result = await migrate({ dir, reportFile: true });
 ```
 
-参数：`dir` 项目目录（默认 cwd）、`out` 输出目录（默认同 dir）、`dryRun` 只出计划、`logLevel` 先定义不判断、`reportFile` `true`=默认报告名/`string`=路径/不传不写、`lang` `zh-CN`（默认）|`en`。
+参数：`dir` 项目目录（默认 cwd）、`out` 输出目录（默认同 dir）、`dryRun` 只出计划、`logLevel` 先定义不判断、`reportFile` `true`=默认报告名/`string`=路径/不传不写、`lang` `en`（默认）|`zh-CN`。
 
 ## 限制
 

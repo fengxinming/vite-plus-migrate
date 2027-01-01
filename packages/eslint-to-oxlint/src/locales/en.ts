@@ -11,7 +11,7 @@ export const en: Record<keyof typeof zhCN, string> = {
   'cli.opt.reportFile':
     'Write the migration report (default oxlint-migration-report.md, optional path)',
   'cli.opt.noReportFile': 'Do not write the migration report',
-  'cli.opt.lang': 'UI language: zh-CN (default) | en',
+  'cli.opt.lang': 'UI language: en (default) | zh-CN',
   'cli.langInvalid': 'Invalid --lang value: {value} (expected {langs})',
   'cli.logLevelInvalid': 'Invalid --log-level value: {value} (expected {levels})',
   'cli.plan': 'Kind: {kind}, source: {configFile}, output: {outputFile}',

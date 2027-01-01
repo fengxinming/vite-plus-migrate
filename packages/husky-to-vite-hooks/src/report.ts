@@ -1,5 +1,5 @@
 import type { ExecutionOutcome, InternalPlan, ResolvedOptions } from './_types.ts';
-import { SOURCE_ROLE_LEGACY } from './constants.ts';
+import { STATUS_DRY_RUN } from './constants.ts';
 import { t } from './i18n.ts';
 
 // 报告由计划与执行结果直接拼装（DESIGN §2.3 现阶段做法）。
@@ -50,7 +50,7 @@ export function buildReport(
     lines.push(
       t('report.extractTitle'),
       '',
-      t('report.extractBody'),
+      outcome.status === STATUS_DRY_RUN ? t('plan.extract') : t('report.extractBody'),
       t('report.extractDepNote'),
       '',
     );
@@ -63,15 +63,9 @@ export function buildReport(
       '',
     );
   }
-  const legacySources = plan.sources.filter((source) => source.role === SOURCE_ROLE_LEGACY);
-  if (legacySources.length > 0) {
-    lines.push(t('report.legacyTitle'), '', t('report.legacyBody'), '');
-    for (const source of legacySources) {
-      lines.push(t('report.legacyItem', { path: source.path }));
-    }
-    lines.push('');
+  if (outcome.status === STATUS_DRY_RUN) {
+    lines.push(t('report.dryRunNote'), '');
   }
-
   lines.push(t('report.filesTitle'), '');
   const section = (title: string, items: Array<string>) => {
     lines.push(
@@ -81,10 +75,11 @@ export function buildReport(
       }),
     );
   };
-  section(t('report.created'), outcome.created);
-  section(t('report.modified'), outcome.modified);
-  section(t('report.deleted'), outcome.deleted);
-  section(t('report.backups'), outcome.backups);
+  const dryRun = outcome.status === STATUS_DRY_RUN;
+  section(t(dryRun ? 'report.plannedCreated' : 'report.created'), outcome.created);
+  section(t(dryRun ? 'report.plannedModified' : 'report.modified'), outcome.modified);
+  section(t(dryRun ? 'report.plannedDeleted' : 'report.deleted'), outcome.deleted);
+  section(t(dryRun ? 'report.plannedBackups' : 'report.backups'), outcome.backups);
   if (plan.prepareNote) {
     lines.push(t('report.prepare', { note: plan.prepareNote }));
   }

@@ -6,6 +6,7 @@ import { rmSync } from 'node:fs';
 import type { CliFlags } from './_types.ts';
 import {
   BLOCKED_BACKUP_EXISTS,
+  DEFAULT_LANG,
   LOG_LEVELS,
   LOG_LEVEL_INFO,
   LOG_LEVEL_SILENT,
@@ -28,9 +29,7 @@ async function run(dirArg: string | undefined, flags: CliFlags): Promise<number>
     console.error(t('cli.langInvalid', { value: flags.lang, langs: SUPPORTED_LANGS.join('/') }));
     return 1;
   }
-  if (flags.lang) {
-    i18n.lang = flags.lang;
-  }
+  i18n.lang = flags.lang ?? DEFAULT_LANG;
   if (flags.logLevel !== undefined && !isInList(LOG_LEVELS, flags.logLevel)) {
     console.error(
       t('cli.logLevelInvalid', { value: flags.logLevel, levels: LOG_LEVELS.join('/') }),

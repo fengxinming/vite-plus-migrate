@@ -2,24 +2,31 @@
 // oxlint-disable no-console -- CLI 摘要打印集中在 printPlan / run / 入口错误处理
 import { cancel, confirm, isCancel, select } from '@clack/prompts';
 import { cac } from 'cac';
-import { rmSync } from 'node:fs';
+import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { CliFlags } from './_types.ts';
 import { backupTargetFor } from './backup.ts';
 import {
+  BACKUP_PROMPT_CLEAN,
+  BACKUP_PROMPT_EXIT,
   BLOCKED_BACKUP_EXISTS,
   CLEANUP_BACKUP,
   CLEANUP_MODES,
   CLEANUP_REMOVE,
+  DEFAULT_LANG,
+  FIELD_VERSION,
   LOG_LEVELS,
   LOG_LEVEL_INFO,
   LOG_LEVEL_SILENT,
+  MISSING_CLEANUP,
+  PACKAGE_JSON,
   PKG_LINT_STAGED_FIELD,
   STATUS_ALREADY_MIGRATED,
   STATUS_BLOCKED,
   SUPPORTED_LANGS,
 } from './constants.ts';
 import { execute } from './execute.ts';
+import { isRecord } from './forms/package-json.ts';
 import { i18n, t } from './i18n.ts';
 import { resolveOptions } from './migrate.ts';
 import type { CleanupMode, MigrateOptions, MigrationPlan } from './types.ts';
@@ -28,6 +35,33 @@ import { validate } from './validate.ts';
 // console 调用集中在 CLI 摘要打印与 execute 结果输出两处（DESIGN §2.3）。
 function isInList<T extends string>(list: ReadonlyArray<T>, value: string): value is T {
   return list.some((item) => item === value);
+}
+
+// 版本读本包 package.json，不硬编码。src/ 与 dist/ 都在包根下一层。
+function packageVersion(): string {
+  try {
+    const parsed: unknown = JSON.parse(
+      readFileSync(new URL(`../${PACKAGE_JSON}`, import.meta.url), 'utf8'),
+    );
+    const version = isRecord(parsed) ? parsed[FIELD_VERSION] : undefined;
+    return typeof version === 'string' ? version : '0.0.0';
+  } catch {
+    return '0.0.0';
+  }
+}
+
+function printDisposal(plan: MigrationPlan, cleanup: CleanupMode): void {
+  for (const source of plan.sources) {
+    if (!source.handled) {
+      console.info(t('plan.keepUnhandled', { path: source.path }));
+    } else if (source.path === PKG_LINT_STAGED_FIELD) {
+      continue;
+    } else if (cleanup === CLEANUP_BACKUP) {
+      console.info(t('plan.backup', { path: source.path, target: backupTargetFor(source) ?? '' }));
+    } else {
+      console.info(t('plan.delete', { path: source.path }));
+    }
+  }
 }
 
 // logLevel 先定义不判断，控制台直接打印；级别过滤等日志包接入。
@@ -49,19 +83,7 @@ function printPlan(plan: MigrationPlan, cleanup: CleanupMode | undefined): void 
   console.info(t('plan.created', { items: plan.created.join(sep) || t('common.none') }));
   console.info(t('plan.modified', { items: plan.modified.join(sep) || t('common.none') }));
   if (cleanup) {
-    for (const source of plan.sources) {
-      if (!source.handled) {
-        console.info(t('plan.keepUnhandled', { path: source.path }));
-      } else if (source.path === PKG_LINT_STAGED_FIELD) {
-        continue;
-      } else if (cleanup === CLEANUP_BACKUP) {
-        console.info(
-          t('plan.backup', { path: source.path, target: backupTargetFor(source) ?? '' }),
-        );
-      } else {
-        console.info(t('plan.delete', { path: source.path }));
-      }
-    }
+    printDisposal(plan, cleanup);
   }
   for (const item of plan.unhandled) {
     console.warn(t('plan.unhandled', { item }));
@@ -73,9 +95,8 @@ async function run(dirArg: string | undefined, flags: CliFlags): Promise<number>
     console.error(t('cli.langInvalid', { value: flags.lang, langs: SUPPORTED_LANGS.join('/') }));
     return 1;
   }
-  if (flags.lang) {
-    i18n.lang = flags.lang;
-  }
+  // lang 每次都设置：没带设默认值（en）。
+  i18n.lang = flags.lang ?? DEFAULT_LANG;
   if (flags.cleanup !== undefined && !isInList(CLEANUP_MODES, flags.cleanup)) {
     console.error(t('cli.cleanupInvalid', { value: flags.cleanup }));
     return 1;
@@ -98,33 +119,58 @@ async function run(dirArg: string | undefined, flags: CliFlags): Promise<number>
   const isTTY = Boolean(process.stdin.isTTY && process.stdout.isTTY);
 
   let validation = await validate(options);
-  // BACKUP_EXISTS：弹窗问清理已有备份继续还是退出（DESIGN §6.1）
+  // BACKUP_EXISTS：弹窗问清理已有备份继续还是退出（DESIGN §6.1）。
+  // dry-run 只报告冲突、不弹窗、不删任何文件；清理只尝试一次，不循环。
+  let cleanedBackup = false;
   while (validation.status === STATUS_BLOCKED && validation.code === BLOCKED_BACKUP_EXISTS) {
-    if (!isTTY) {
+    if (options.dryRun) {
+      console.error(validation.message);
+      console.info(t('cli.dryRunNote'));
+      return 1;
+    }
+    const conflicts = validation.conflicts ?? [];
+    const cleanable =
+      !cleanedBackup &&
+      conflicts.length > 0 &&
+      conflicts.every((c) => existsSync(join(validation.dir, c)));
+    if (!isTTY || !cleanable) {
       console.error(validation.message);
       return 1;
     }
     const choice = await select({
       message: t('cli.backupExistsPrompt', {
-        conflicts: (validation.conflicts ?? []).join(t('common.listSep')),
+        conflicts: conflicts.join(t('common.listSep')),
       }),
       options: [
-        { value: 'clean', label: t('cli.backupClean') },
-        { value: 'exit', label: t('cli.backupExit') },
+        { value: BACKUP_PROMPT_CLEAN, label: t('cli.backupClean') },
+        { value: BACKUP_PROMPT_EXIT, label: t('cli.backupExit') },
       ],
     });
-    if (isCancel(choice) || choice === 'exit') {
+    if (isCancel(choice) || choice === BACKUP_PROMPT_EXIT) {
       cancel(t('cli.exited'));
-      return 1;
+      return 0;
     }
-    for (const conflict of validation.conflicts ?? []) {
+    for (const conflict of conflicts) {
       rmSync(join(validation.dir, conflict), { recursive: true, force: true });
     }
+    cleanedBackup = true;
     validation = await validate(options);
   }
 
   if (validation.status === STATUS_ALREADY_MIGRATED) {
     console.info(t('cli.alreadyMigrated', { dir: validation.dir }));
+    // 与 API 一致：already-migrated 也出报告（CLI 默认写报告文件）。
+    const resolved = resolveOptions(
+      { ...options, dir: validation.dir },
+      { logLevel: LOG_LEVEL_INFO, reportFile: true },
+    );
+    if (resolved.reportFile) {
+      writeFileSync(
+        resolved.reportFile,
+        t('migrate.alreadyMigratedReport', { dir: validation.dir }),
+      );
+      console.info(t('cli.reportWritten', { file: resolved.reportFile }));
+    }
     return 0;
   }
   if (validation.status === STATUS_BLOCKED) {
@@ -145,9 +191,10 @@ async function run(dirArg: string | undefined, flags: CliFlags): Promise<number>
     return 1;
   }
 
+  // 计划只打印一遍；cleanup 弹窗后只补打处置清单，不重复整份计划。
   printPlan(plan, options.cleanup);
   let cleanup = options.cleanup;
-  if (validation.missingChoices.includes('cleanup')) {
+  if (validation.missingChoices.includes(MISSING_CLEANUP)) {
     const choice = await select({
       message: t('cli.cleanupPrompt'),
       options: [
@@ -160,7 +207,7 @@ async function run(dirArg: string | undefined, flags: CliFlags): Promise<number>
       return 0;
     }
     cleanup = choice;
-    printPlan(plan, cleanup);
+    printDisposal(plan, cleanup);
   }
 
   if (!flags.yes) {
@@ -203,5 +250,5 @@ cli
     }
   });
 cli.help();
-cli.version('0.1.0');
+cli.version(packageVersion());
 cli.parse();

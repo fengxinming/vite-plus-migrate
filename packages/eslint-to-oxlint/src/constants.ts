@@ -1,8 +1,11 @@
 // 运行时常量集中定义：状态值、形态名、blocked code、写死的文件名都在这里，
 // 改名/改值只动这一处。类型由常量派生（见 types.ts / _types.ts），不在这里放类型。
 
-export const SUPPORTED_LANGS = ['zh-CN', 'en'] as const;
-export const DEFAULT_LANG = SUPPORTED_LANGS[0];
+// 发 npm 默认英文；用户自己用时传 lang: 'zh-CN'。
+export const SUPPORTED_LANGS = ['en', 'zh-CN'] as const;
+export const LANG_EN = SUPPORTED_LANGS[0];
+export const LANG_ZH_CN = SUPPORTED_LANGS[1];
+export const DEFAULT_LANG = LANG_EN;
 
 export const LOG_LEVELS = ['silent', 'error', 'warn', 'info', 'debug'] as const;
 export const LOG_LEVEL_SILENT = LOG_LEVELS[0];

@@ -7,6 +7,7 @@ import {
   BLOCKED_CONFLICT,
   BLOCKED_NO_ESLINT_CONFIG,
   BLOCKED_NOT_A_PROJECT,
+  DEFAULT_LANG,
   FLAT_FILES,
   KIND_FLAT,
   KIND_LEGACY,
@@ -47,9 +48,8 @@ function legacyPackageConfig(dir: string): string | null {
 
 // 只检测不写文件：目录 -> 形态 -> 备份冲突，任一步阻塞即返回 blocked。
 export function validate(options: MigrateOptions = {}): ValidationResult {
-  if (options.lang) {
-    i18n.lang = options.lang;
-  }
+  // lang 每次调用都设置：没传设默认值（en），不残留上次调用的语言。
+  i18n.lang = options.lang ?? DEFAULT_LANG;
   const dir = resolve(expandHome(options.dir ?? process.cwd()));
   const outDir = resolve(expandHome(options.out ?? dir));
   if (!existsSync(dir) || !statSync(dir).isDirectory()) {

@@ -2,8 +2,11 @@
 // 改名/改值只动这一处。类型由常量派生（见 types.ts / _types.ts），不在这里放类型。
 
 // 本包支持的语言与默认语言：新增语言时在此追加并补对应 locales 文案表。
-export const SUPPORTED_LANGS = ['zh-CN', 'en'] as const;
-export const DEFAULT_LANG = SUPPORTED_LANGS[0];
+// 发 npm 默认英文；用户自己用时传 lang: 'zh-CN'。
+export const SUPPORTED_LANGS = ['en', 'zh-CN'] as const;
+export const LANG_EN = SUPPORTED_LANGS[0];
+export const LANG_ZH_CN = SUPPORTED_LANGS[1];
+export const DEFAULT_LANG = LANG_EN;
 
 export const CLEANUP_MODES = ['backup', 'remove'] as const;
 export const CLEANUP_BACKUP = CLEANUP_MODES[0];
@@ -54,9 +57,8 @@ export const SOURCE_KIND_HUSKY_DIR = SOURCE_KINDS[0];
 export const SOURCE_KIND_CONFIG_FILE = SOURCE_KINDS[1];
 export const SOURCE_KIND_PACKAGE_JSON_FIELD = SOURCE_KINDS[2];
 
-export const SOURCE_ROLES = ['active', 'legacy'] as const;
+export const SOURCE_ROLES = ['active'] as const;
 export const SOURCE_ROLE_ACTIVE = SOURCE_ROLES[0];
-export const SOURCE_ROLE_LEGACY = SOURCE_ROLES[1];
 
 // 写死的文件名/目录名
 export const PACKAGE_JSON = 'package.json';
@@ -65,6 +67,7 @@ export const HUSKY_DIR = '.husky';
 export const HUSKY_DIR_PATH = '.husky/';
 export const HUSKY_BAK = '.husky.bak';
 export const HUSKYRC_BAK = '.huskyrc.bak';
+export const LINT_STAGED_RC = '.lintstagedrc';
 export const LINT_STAGED_RC_JSON = '.lintstagedrc.json';
 export const REPORT_FILE_DEFAULT = 'husky-migration-report.md';
 export const BACKUP_SUFFIX = '.bak';
@@ -86,6 +89,45 @@ export const HUSKYRC_SUPPORTED = [
   'husky.config.js',
 ] as const;
 export const HUSKYRC_UNSUPPORTED = ['.huskyrc.yml', '.huskyrc.yaml', '.huskyrc.ts'] as const;
+
+// package.json / 配置对象字段名
+export const FIELD_HUSKY = 'husky';
+export const FIELD_HOOKS = 'hooks';
+export const FIELD_LINT_STAGED = 'lint-staged';
+export const FIELD_SCRIPTS = 'scripts';
+export const FIELD_PREPARE = 'prepare';
+export const FIELD_DEPENDENCIES = 'dependencies';
+export const FIELD_DEV_DEPENDENCIES = 'devDependencies';
+export const FIELD_VITE_PLUS = 'vite-plus';
+export const FIELD_VERSION = 'version';
+
+// lockfile 与 vite-plus 安装探测路径、安装命令
+export const PNPM_LOCK = 'pnpm-lock.yaml';
+export const YARN_LOCK = 'yarn.lock';
+export const BUN_LOCK = 'bun.lock';
+export const BUN_LOCKB = 'bun.lockb';
+export const NODE_MODULES_VITE_PLUS_PACKAGE = 'node_modules/vite-plus/package.json';
+export const INSTALL_VITE_PLUS_PNPM = 'pnpm add -D vite-plus';
+export const INSTALL_VITE_PLUS_YARN = 'yarn add -D vite-plus';
+export const INSTALL_VITE_PLUS_BUN = 'bun add -d vite-plus';
+export const INSTALL_VITE_PLUS_NPM = 'npm install -D vite-plus';
+
+// validate 缺失选择与 CLI 备份冲突弹窗选项
+export const MISSING_CHOICES = ['cleanup'] as const;
+export const MISSING_CLEANUP = MISSING_CHOICES[0];
+export const BACKUP_PROMPT_CHOICES = ['clean', 'exit'] as const;
+export const BACKUP_PROMPT_CLEAN = BACKUP_PROMPT_CHOICES[0];
+export const BACKUP_PROMPT_EXIT = BACKUP_PROMPT_CHOICES[1];
+
+// 外部 lint-staged 文件内容分类（裸 .lintstagedrc 按内容判 JSON / YAML）
+export const LINT_STAGED_FILE_KINDS = ['json', 'yaml', 'other'] as const;
+export const LINT_STAGED_KIND_JSON = LINT_STAGED_FILE_KINDS[0];
+export const LINT_STAGED_KIND_YAML = LINT_STAGED_FILE_KINDS[1];
+export const LINT_STAGED_KIND_OTHER = LINT_STAGED_FILE_KINDS[2];
+
+// JS 形态配置扩展名（加载会执行目标项目代码）
+export const EXT_JS = '.js';
+export const EXT_CJS = '.cjs';
 
 // git 钩子名白名单：.husky/ 里只有这些文件算钩子
 export const GIT_HOOK_NAMES = [

@@ -8,7 +8,7 @@ export const zhCN = {
   'cli.opt.silent': '等价 --log-level=silent',
   'cli.opt.reportFile': '写迁移报告（默认 oxlint-migration-report.md，可带路径）',
   'cli.opt.noReportFile': '不写迁移报告',
-  'cli.opt.lang': '界面语言：zh-CN（默认）| en',
+  'cli.opt.lang': '界面语言：en（默认）| zh-CN',
   'cli.langInvalid': '--lang 取值非法：{value}（应为 {langs}）',
   'cli.logLevelInvalid': '--log-level 取值非法：{value}（应为 {levels}）',
   'cli.plan': '形态：{kind}，源配置：{configFile}，生成：{outputFile}',
